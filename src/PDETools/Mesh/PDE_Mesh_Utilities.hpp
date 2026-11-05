@@ -99,6 +99,13 @@ class PDE_Domain_3D final
     Polydim::PDETools::Mesh::PDE_Mesh_Utilities::PDE_Domain_3D::Domain_Shape_Types shape_type; ///< Domain shape family.
 };
 
+/// @brief Space–time domain for a 3D time-dependent problem.
+struct PDE_Time_Domain_3D final
+{
+    std::array<double, 2> time_domain; ///< Time interval \f$[t_0, t_1]\f$.
+    Polydim::PDETools::Mesh::PDE_Mesh_Utilities::PDE_Domain_3D spatial_domain;
+};
+
 enum class MeshGenerator_Types_1D
 {
     Equispaced = 0,  ///< equispaced mesh
