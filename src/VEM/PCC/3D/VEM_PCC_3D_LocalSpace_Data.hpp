@@ -105,6 +105,7 @@ class VEM_PCC_3D_LocalSpace_Data final
     std::vector<Eigen::MatrixXd> FaceScaledMomentsBasis;
     std::vector<Eigen::MatrixXd> FaceProjectedBasisFunctionsValues;
     Eigen::MatrixXd PointEdgeDofsCoordinates;
+    Eigen::MatrixXd ScaledMomentsBasis;
 
     std::vector<Eigen::MatrixXd> VanderBoundaryDerivatives;
 

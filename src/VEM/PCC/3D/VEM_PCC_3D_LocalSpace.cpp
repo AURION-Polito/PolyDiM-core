@@ -366,6 +366,7 @@ void VEM_PCC_3D_LocalSpace::ComputePolynomialsDofs(const double &polyhedronMeasu
             localSpace.ScaledHmatrixOnBoundary;
 
         // internal scaled moments
+        localSpace.ScaledMomentsBasis = localSpace.VanderInternal.leftCols(localSpace.NumInternalBasisFunctions) / polyhedronMeasure;
         localSpace.Dmatrix.bottomRows(localSpace.NumInternalBasisFunctions) =
             localSpace.Hmatrix.topRows(localSpace.NumInternalBasisFunctions) / polyhedronMeasure;
     }
