@@ -166,6 +166,25 @@ class FEM_PCC_3D_LocalSpace final
         }
     }
 
+    inline Eigen::MatrixXd InternalDOFsCoordinates(const Polydim::FEM::PCC::FEM_PCC_3D_ReferenceElement_Data &reference_element_data,
+                                                   const Polydim::FEM::PCC::FEM_PCC_3D_LocalSpace_Data &local_space) const
+    {
+        switch (local_space.fem_type)
+        {
+        case Polydim::FEM::PCC::FEM_PCC_3D_Types::Tetrahedron: {
+
+            return tetrahedron_local_space.InternalDOFsCoordinates(reference_element_data.tetrahedron_reference_element_data,
+                                                                   local_space.tetrahedron_local_space_data);
+        }
+        case Polydim::FEM::PCC::FEM_PCC_3D_Types::Hexahedron: {
+            return hexahedron_local_space.InternalDOFsCoordinates(reference_element_data.hexahedron_reference_element_data,
+                                                                  local_space.hexahedron_local_space_data);
+        }
+        default:
+            throw std::runtime_error("not valid fem type");
+        }
+    }
+
     inline Eigen::MatrixXd FaceDOFsCoordinates(const Polydim::FEM::PCC::FEM_PCC_3D_ReferenceElement_Data &reference_element_data,
                                                const Polydim::FEM::PCC::FEM_PCC_3D_LocalSpace_Data &local_space,
                                                const unsigned int face_local_index) const

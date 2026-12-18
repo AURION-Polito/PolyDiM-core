@@ -132,11 +132,19 @@ Gedim::Quadrature::QuadratureData FaceDofsCoordinates(const Polydim::PDETools::L
                                                       const unsigned int face_local_index,
                                                       unsigned int &quadrature_offset);
 
+Gedim::Quadrature::QuadratureData InternalDofsCoordinates(const Polydim::PDETools::LocalSpace_PCC_3D::ReferenceElement_Data &reference_element_data,
+                                                          const Polydim::PDETools::LocalSpace_PCC_3D::LocalSpace_Data &local_space_data);
+
 Eigen::VectorXd FaceDofs(const Polydim::PDETools::LocalSpace_PCC_3D::ReferenceElement_Data &reference_element_data,
                          const Polydim::PDETools::LocalSpace_PCC_3D::LocalSpace_Data &local_space_data,
                          const unsigned int face_local_index,
                          const Eigen::VectorXd &strong_values,
                          const Gedim::Quadrature::QuadratureData &quadrature_offset);
+
+Eigen::VectorXd InternalDofs(const Polydim::PDETools::LocalSpace_PCC_3D::ReferenceElement_Data &reference_element_data,
+                             const Polydim::PDETools::LocalSpace_PCC_3D::LocalSpace_Data &local_space_data,
+                             const Eigen::VectorXd &strong_values,
+                             const Gedim::Quadrature::QuadratureData &internal_dofs_coordinates);
 
 Gedim::Quadrature::QuadratureData FaceQuadrature(const Polydim::PDETools::LocalSpace_PCC_3D::ReferenceElement_Data &reference_element_data,
                                                  const Polydim::PDETools::LocalSpace_PCC_3D::LocalSpace_Data &local_space_data,

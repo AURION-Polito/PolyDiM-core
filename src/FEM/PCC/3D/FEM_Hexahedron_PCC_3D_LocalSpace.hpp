@@ -151,6 +151,15 @@ class FEM_Hexahedron_PCC_3D_LocalSpace final
         return (num_face_dofs == 0) ? Eigen::MatrixXd(0, 0) : dof_coordinates.block(0, cell2DStartingLocalIdex, 3, num_face_dofs);
     }
 
+    inline Eigen::MatrixXd InternalDOFsCoordinates(const Polydim::FEM::PCC::FEM_Hexahedron_PCC_3D_ReferenceElement_Data &reference_element_data,
+                                                   const Polydim::FEM::PCC::FEM_Hexahedron_PCC_3D_LocalSpace_Data &local_space) const
+    {
+        const unsigned int startingLocalIdex = local_space.Dof3DsIndex.at(0);
+        const unsigned int num_internal_dofs = reference_element_data.NumDofs3D;
+
+        return (num_internal_dofs == 0) ? Eigen::MatrixXd(0, 0) : local_space.Dofs.block(0, startingLocalIdex, 3, num_internal_dofs);
+    }
+
     inline Eigen::MatrixXd ComputeBasisFunctionsValuesOnEdge(const Polydim::FEM::PCC::FEM_Hexahedron_PCC_3D_ReferenceElement_Data &reference_element_data,
                                                              const Eigen::VectorXd &pointsCurvilinearCoordinates) const
     {
