@@ -377,6 +377,57 @@ Eigen::VectorXd FaceDofs(const ReferenceElement_Data &reference_element_data,
     }
 }
 // ***************************************************************************
+Gedim::Quadrature::QuadratureData InternalDofsCoordinates(const ReferenceElement_Data &reference_element_data,
+                                                          const LocalSpace_Data &local_space_data)
+{
+    Gedim::Quadrature::QuadratureData internal_dofs_coordinates;
+
+    switch (reference_element_data.Method_Type)
+    {
+    case MethodTypes::FEM_PCC: {
+
+        internal_dofs_coordinates.Points =
+            reference_element_data.FEM_LocalSpace->InternalDOFsCoordinates(reference_element_data.FEM_ReferenceElement_Data_3D,
+                                                                           local_space_data.FEM_LocalSpace_Data);
+        return internal_dofs_coordinates;
+    }
+    case MethodTypes::VEM_PCC:
+    case MethodTypes::VEM_PCC_Inertia:
+    case MethodTypes::VEM_PCC_Ortho: {
+        internal_dofs_coordinates.Points = local_space_data.VEM_LocalSpace_Data.InternalQuadrature.Points;
+        internal_dofs_coordinates.Weights = local_space_data.VEM_LocalSpace_Data.InternalQuadrature.Weights;
+
+        return internal_dofs_coordinates;
+    }
+    default:
+        throw std::runtime_error("method type " + std::to_string((unsigned int)reference_element_data.Method_Type) + " not supported");
+    }
+}
+// ***************************************************************************
+Eigen::VectorXd InternalDofs(const ReferenceElement_Data &reference_element_data,
+                             const LocalSpace_Data &local_space_data,
+                             const Eigen::VectorXd &strong_values,
+                             const Gedim::Quadrature::QuadratureData &internal_dofs_coordinates)
+{
+    switch (reference_element_data.Method_Type)
+    {
+    case MethodTypes::FEM_PCC: {
+        return strong_values;
+    }
+    case MethodTypes::VEM_PCC:
+    case MethodTypes::VEM_PCC_Inertia:
+    case MethodTypes::VEM_PCC_Ortho: {
+        if (reference_element_data.Order > 1)
+            return local_space_data.VEM_LocalSpace_Data.ScaledMomentsBasis.transpose() *
+                   internal_dofs_coordinates.Weights.asDiagonal() * strong_values;
+        else
+            return Eigen::VectorXd::Zero(0);
+    }
+    default:
+        throw std::runtime_error("method type " + std::to_string((unsigned int)reference_element_data.Method_Type) + " not supported");
+    }
+}
+// ***************************************************************************
 Eigen::MatrixXd EdgeDofsCoordinates(const ReferenceElement_Data &reference_element_data,
                                     const LocalSpace_Data &local_space_data,
                                     const unsigned int edge_local_index)

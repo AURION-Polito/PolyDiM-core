@@ -517,6 +517,9 @@ void VEM_PCC_3D_Inertia_LocalSpace::ComputePolynomialsDofs(const double &polyhed
             localSpace.ScaledHmatrixOnBoundary;
 
         // internal scaled moments
+        localSpace.ScaledMomentsBasis = localSpace.VanderInternal.leftCols(localSpace.NumInternalBasisFunctions) /
+                                        (polyhedronMeasure * localSpace.inertia_data.absDetFmatrix);
+
         localSpace.Dmatrix.bottomRows(localSpace.NumInternalBasisFunctions) =
             localSpace.Hmatrix.topRows(localSpace.NumInternalBasisFunctions) / polyhedronMeasure;
     }
