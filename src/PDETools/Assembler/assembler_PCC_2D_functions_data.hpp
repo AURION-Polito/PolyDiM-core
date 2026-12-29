@@ -93,6 +93,14 @@ struct Post_Process_Data_ErrorH1 final
     double numeric_norm_H1;
 };
 // ***************************************************************************
+struct Post_Process_Data_APosterioriError final
+{
+    Eigen::VectorXd cell2Ds_residual_estimator;
+    Eigen::VectorXd cell2Ds_flux_estimator;
+    Eigen::VectorXd cell2Ds_estimator;
+    double estimator;
+};
+// ***************************************************************************
 } // namespace PCC_2D
 } // namespace Assembler_Utilities
 } // namespace PDETools
