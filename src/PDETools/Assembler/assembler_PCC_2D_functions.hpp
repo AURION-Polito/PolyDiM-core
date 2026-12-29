@@ -369,12 +369,14 @@ namespace Polydim
         Polydim::PDETools::Assembler_Utilities::PCC_2D::Post_Process_Data_APosterioriError compute_elliptic_a_posteriori_error(const Gedim::GeometryUtilities &geometry_utilities,
                                                                                                                                const Gedim::MeshMatricesDAO &mesh,
                                                                                                                                const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                               const DOFs::DOFsManager::MeshDOFsInfo &trial_mesh_dofs_info,
                                                                                                                                const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
                                                                                                                                const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
                                                                                                                                const std::function<double(const double&, const double&, const double&)>& diffusion_term_function,
                                                                                                                                const std::function<std::array<double, 3> (const double&, const double&, const double&)>& advection_term_function,
                                                                                                                                const std::function<double (const double&, const double&, const double&)>& reaction_term_function,
                                                                                                                                const std::function<double(const double &, const double &, const double &)> &source_term_function,
+                                                                                                                               const std::function<double(const unsigned int, const double &, const double &, const double &)> &weak_term_function,
                                                                                                                                const Eigen::VectorXd &numerical_solution,
                                                                                                                                const Eigen::VectorXd &numerical_solution_strong);
         // ***************************************************************************
