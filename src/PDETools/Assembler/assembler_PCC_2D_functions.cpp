@@ -1665,7 +1665,7 @@ namespace Polydim
               beta -= 0.5 * (advection_term_values.at(0).maxCoeff() +
                              advection_term_values.at(1).maxCoeff());
 
-              local_residual_estimator.array() -=
+              local_residual_estimator.array() +=
                   (advection_term_values.at(0).array() * u_gradient_on_quadrature.at(0).array() +
                    advection_term_values.at(1).array() * u_gradient_on_quadrature.at(1).array());
             }

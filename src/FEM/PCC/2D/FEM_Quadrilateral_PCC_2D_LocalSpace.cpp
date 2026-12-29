@@ -204,6 +204,7 @@ Eigen::MatrixXd FEM_Quadrilateral_PCC_2D_LocalSpace::MapLaplacianValues(const FE
                            local_space.B_lap(0, 1) * referenceSecondDerivateValues.at(1) +
                            local_space.B_lap(1, 0) * referenceSecondDerivateValues.at(2) +
                            local_space.B_lap(1, 1) * referenceSecondDerivateValues.at(3);
+        laplacian_values = laplacian_values(Eigen::all, local_space.DofsMeshOrder);
     }
     break;
     default:

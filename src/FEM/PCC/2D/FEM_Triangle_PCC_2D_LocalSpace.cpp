@@ -120,7 +120,7 @@ Eigen::MatrixXd FEM_Triangle_PCC_2D_LocalSpace::MapLaplacianValues(const FEM_Tri
                        local_space.B_lap(1, 0) * referenceSecondDerivateValues.at(2) +
                        local_space.B_lap(1, 1) * referenceSecondDerivateValues.at(3);
 
-    return laplacian_values;
+    return laplacian_values(Eigen::all, local_space.DofsMeshOrder);
 }
 // ***************************************************************************
 Gedim::Quadrature::QuadratureData FEM_Triangle_PCC_2D_LocalSpace::InternalQuadrature(const Gedim::Quadrature::QuadratureData &reference_quadrature,
