@@ -1580,7 +1580,7 @@ namespace Polydim
             const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
             const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
             const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
-            const std::function<std::array<double, 9>(const double &, const double &, const double &)> &diffusion_term_function,
+            const std::function<double(const double&, const double&, const double&)>& diffusion_term_function,
             const std::function<std::array<double, 3>(const double &, const double &, const double &)> &advection_term_function,
             const std::function<double(const double &, const double &, const double &)> &reaction_term_function,
             const std::function<double(const double &, const double &, const double &)> &source_term_function,
@@ -1639,30 +1639,35 @@ namespace Polydim
             std::array<Eigen::VectorXd, 2> u_gradient_on_quadrature;
             u_gradient_on_quadrature.at(0) = trial_basis_functions_derivative_values.at(0) * dofs_values;
             u_gradient_on_quadrature.at(1) = trial_basis_functions_derivative_values.at(1) * dofs_values;
+            const Eigen::VectorXd u_laplacian_on_quadrature = trial_basis_functions_laplacian_values *
+                                                              dofs_values;
 
-            Eigen::VectorXd local_estimator = Eigen::VectorXd::Zero(u_on_quadrature.size());
+            double epsilon = 0.0;
+            double beta = 0.0;
+            const double& cell2D_diameter = mesh_geometric_data.Cell2DsDiameters.at(c);
+            Eigen::VectorXd local_residual_estimator = Eigen::VectorXd::Zero(u_on_quadrature.size());
 
             if (diffusion_term_function)
             {
               const auto diffusion_term_values =
                   function_evaluation(cell2D_internal_quadrature.Points, diffusion_term_function);
-              const Eigen::VectorXd u_laplacian = trial_basis_functions_laplacian_values * u_on_quadrature;
 
-              const unsigned int dimension = trial_basis_functions_derivative_values.size();
-              for (unsigned int d1 = 0; d1 < dimension; d1++)
-              {
-                for (unsigned int d2 = 0; d2 < dimension; d2++)
-                {
-                  local_estimator += diffusion_term_values.at(d1 + 3 * d2).array() *
-                                     u_laplacian.array();
-                }
-              }
+              epsilon = diffusion_term_values.maxCoeff();
+              local_residual_estimator.array() -= diffusion_term_values.array() *
+                                                  u_laplacian_on_quadrature.array();
             }
 
             if (advection_term_function)
             {
               const auto advection_term_values =
                   function_evaluation(cell2D_internal_quadrature.Points, advection_term_function);
+
+              beta -= 0.5 * (advection_term_values.at(0).maxCoeff() +
+                             advection_term_values.at(1).maxCoeff());
+
+              local_residual_estimator.array() -=
+                  (advection_term_values.at(0).array() * u_gradient_on_quadrature.at(0).array() +
+                   advection_term_values.at(1).array() * u_gradient_on_quadrature.at(1).array());
             }
 
             if (reaction_term_function)
@@ -1670,9 +1675,10 @@ namespace Polydim
               const auto reaction_term_values =
                   function_evaluation(cell2D_internal_quadrature.Points, reaction_term_function);
 
-              local_estimator += reaction_term_values.array() *
-                                 (trial_basis_functions_values *
-                                  u_on_quadrature).array();
+              beta += reaction_term_values.maxCoeff();
+
+              local_residual_estimator.array() += reaction_term_values.array() *
+                                                  u_on_quadrature.array();
             }
 
             if (source_term_function)
@@ -1680,14 +1686,26 @@ namespace Polydim
               const auto source_term_values =
                   function_evaluation(cell2D_internal_quadrature.Points, source_term_function);
 
-              local_estimator += source_term_values;
+              local_residual_estimator -= source_term_values;
             }
 
-            const Eigen::VectorXd local_numeric_norm_L2 = (trial_basis_functions_values * dofs_values).array().square();
+            double alpha = 0.0;
+            if (epsilon == 0.0 && beta == 0.0)
+              alpha = 1.0;
+            else if (epsilon == 0.0)
+              alpha = 1.0 / std::sqrt(beta);
+            else if (beta == 0.0)
+              alpha = cell2D_diameter / std::sqrt(epsilon);
+            else
+              alpha = std::min(cell2D_diameter / std::sqrt(epsilon),
+                               1.0 / std::sqrt(beta));
 
-            result.cell2Ds_estimator[c] = cell2D_internal_quadrature.Weights.transpose() * local_numeric_norm_L2;
-            result.cell2Ds_flux_estimator[c] = cell2D_internal_quadrature.Weights.transpose() * local_numeric_norm_L2;
-            result.cell2Ds_residual_estimator[c] = cell2D_internal_quadrature.Weights.transpose() * local_numeric_norm_L2;
+            result.cell2Ds_residual_estimator[c] += alpha * alpha *
+                                                    (cell2D_internal_quadrature.Weights.array() *
+                                                     local_residual_estimator.array().square()).sum();
+            result.cell2Ds_flux_estimator[c] = 0.0;
+            result.cell2Ds_estimator[c] = result.cell2Ds_residual_estimator[c] +
+                                          result.cell2Ds_flux_estimator[c];
           }
 
           result.estimator = std::sqrt(result.cell2Ds_estimator.sum());
