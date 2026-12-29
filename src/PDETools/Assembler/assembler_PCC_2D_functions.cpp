@@ -1593,16 +1593,11 @@ namespace Polydim
           const auto num_solution = to_Eigen_Array(numerical_solution);
           const auto num_solution_strong = to_Eigen_Array(numerical_solution_strong);
 
+          result.cell1Ds_flux_estimator.resize(mesh.Cell1DTotalNumber());
           result.cell2Ds_estimator.setZero(mesh.Cell2DTotalNumber());
           result.cell2Ds_flux_estimator.setZero(mesh.Cell2DTotalNumber());
           result.cell2Ds_residual_estimator.setZero(mesh.Cell2DTotalNumber());
           result.estimator = 0.0;
-
-          const auto flux_reference_quadrature =
-              Gedim::Quadrature::Quadrature_Gauss1D::FillPointsAndWeights(2 *
-                                                                          trial_reference_element_data.Order);
-          const Eigen::VectorXd flux_curvilinear_coordinates = flux_reference_quadrature.Points.row(0);
-          const unsigned int num_reference_quadrature_points = flux_reference_quadrature.Points.cols();
 
           for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); c++)
           {
@@ -1710,15 +1705,26 @@ namespace Polydim
             result.cell2Ds_residual_estimator[c] += alpha * alpha *
                                                     (cell2D_internal_quadrature.Weights.array() *
                                                      local_residual_estimator.array().square()).sum();
+          }
 
-            const unsigned int numVertices = mesh_geometric_data.Cell2DsVertices.at(c).cols();
-            for (unsigned int ed = 0; ed < numVertices; ed++)
+          if (diffusion_term_function)
+          {
+            const auto flux_reference_quadrature =
+                Gedim::Quadrature::Quadrature_Gauss1D::FillPointsAndWeights(2 *
+                                                                            trial_reference_element_data.Order);
+            const Eigen::VectorXd flux_curvilinear_coordinates = flux_reference_quadrature.Points.row(0);
+            const unsigned int num_reference_quadrature_points = flux_reference_quadrature.Points.cols();
+
+
+            for (unsigned int cell1D_index = 0; cell1D_index < mesh.Cell1DTotalNumber(); cell1D_index++)
             {
-              const unsigned int cell1D_index = mesh.Cell2DEdge(c, ed);
+              if (!mesh.Cell1DIsActive(cell1D_index))
+                continue;
 
               const auto &boundary_info = trial_mesh_dofs_info.CellsBoundaryInfo.at(1).at(cell1D_index);
 
-              switch (boundary_info.Type) {
+              switch (boundary_info.Type)
+              {
                 case Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::Weak:
                 case Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::None:
                   break;
@@ -1728,102 +1734,134 @@ namespace Polydim
                   throw std::runtime_error("Boundary type not managed");
               }
 
-              const Eigen::Vector3d edgeStart = mesh_geometric_data.Cell2DsEdgeDirections.at(c).at(ed)
-                                                 ? mesh_geometric_data.Cell2DsVertices.at(c).col(ed)
-                                                 : mesh_geometric_data.Cell2DsVertices.at(c).col((ed + 1) % numVertices);
-              const Eigen::Vector3d edgeTangent = mesh_geometric_data.Cell2DsEdgeTangents.at(c).col(ed);
-              const Eigen::Vector3d edge_normal = mesh_geometric_data.Cell2DsEdgeNormals.at(c).col(ed);
-              const double direction = mesh_geometric_data.Cell2DsEdgeDirections.at(c)[ed] ? 1.0 : -1.0;
+              result.cell1Ds_flux_estimator.at(cell1D_index).setZero(num_reference_quadrature_points);
 
-              Eigen::MatrixXd flux_quadrature_points(3, num_reference_quadrature_points);
-              for (unsigned int q = 0; q < num_reference_quadrature_points; q++)
-                flux_quadrature_points.col(q) = edgeStart + direction * flux_curvilinear_coordinates[q] * edgeTangent;
-
-              const Eigen::MatrixXd flux_quadrature_weights = flux_reference_quadrature.Weights *
-                                                              std::abs(mesh_geometric_data.Cell2DsEdgeLengths.at(c)[ed]);
-
-              Eigen::VectorXd neumannValues = Eigen::VectorXd::Zero(num_reference_quadrature_points);
-              if (boundary_info.Type == Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::Weak &&
-                  weak_term_function)
+              for (unsigned int n = 0; n < mesh.Cell1DNumberNeighbourCell2D(cell1D_index); ++n)
               {
-                neumannValues = function_evaluation(boundary_info.Marker,
-                                                    flux_quadrature_points,
-                                                    weak_term_function);
-              }
+                if (!mesh.Cell1DHasNeighbourCell2D(cell1D_index, n))
+                  continue;
 
-              const auto trial_basis_functions_derivative_flux_values =
-                  Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsDerivativeValues(trial_reference_element_data,
-                                                                                       trial_local_space_data,
-                                                                                       flux_quadrature_points);
+                const unsigned int cell2D_index = mesh.Cell1DNeighbourCell2D(cell1D_index, n);
+                const unsigned int ed = mesh.Cell2DFindEdge(cell2D_index, cell1D_index);
 
-              std::array<Eigen::VectorXd, 2> u_gradient_on_flux_quadrature;
-              u_gradient_on_flux_quadrature.at(0) = trial_basis_functions_derivative_flux_values.at(0) * dofs_values;
-              u_gradient_on_flux_quadrature.at(1) = trial_basis_functions_derivative_flux_values.at(1) * dofs_values;
+                const unsigned int num_vertices = mesh_geometric_data.Cell2DsVertices.at(cell2D_index).cols();
+                const auto trial_local_space_data =
+                    Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
+                                                                           geometry_utilities.Tolerance2D(),
+                                                                           mesh_geometric_data,
+                                                                           cell2D_index,
+                                                                           trial_reference_element_data);
+
+                const auto local_count_dofs = Polydim::PDETools::Assembler_Utilities::local_count_dofs<2>(cell2D_index,
+                                                                                                          trial_dofs_data);
+                const Eigen::VectorXd dofs_values =
+                    PDETools::Assembler_Utilities::global_solution_to_local_solution<2>(cell2D_index,
+                                                                                        trial_dofs_data,
+                                                                                        local_count_dofs.num_total_dofs,
+                                                                                        local_count_dofs.offsets_DOFs,
+                                                                                        {0},
+                                                                                        {0},
+                                                                                        num_solution,
+                                                                                        num_solution_strong);
+
+                const double edge_length = mesh_geometric_data.Cell2DsEdgeLengths.at(cell2D_index)[ed];
+                const Eigen::Vector3d edge_origin = mesh_geometric_data.Cell2DsEdgeDirections.at(cell2D_index).at(ed)
+                                                    ? mesh_geometric_data.Cell2DsVertices.at(cell2D_index).col(ed)
+                                                    : mesh_geometric_data.Cell2DsVertices.at(cell2D_index).col((ed + 1) % num_vertices);
+                const Eigen::Vector3d edge_tangent = mesh_geometric_data.Cell2DsEdgeTangents.at(cell2D_index).col(ed);
+                const Eigen::Vector3d edge_normal = mesh_geometric_data.Cell2DsEdgeNormals.at(cell2D_index).col(ed);
+                const double direction = mesh_geometric_data.Cell2DsEdgeDirections.at(cell2D_index)[ed] ? 1.0 : -1.0;
 
 
-              // compute values of Neumann condition
-              const Eigen::VectorXd neumannContributions =
-                  weak_basis_function_values.transpose() *
-                  flux_quadrature_weights.asDiagonal() *
-                  neumannValues;
+                Eigen::MatrixXd flux_quadrature_points(3, num_reference_quadrature_points);
+                for (unsigned int q = 0; q < num_reference_quadrature_points; q++)
+                  flux_quadrature_points.col(q) = edge_origin + direction * flux_curvilinear_coordinates[q] * edge_tangent;
 
-              for (unsigned int p = 0; p < 2; ++p)
-              {
-                const unsigned int cell0D_index = mesh.Cell1DVertex(cell1D_index, p);
-
-                const auto local_dofs = test_dofs_data.CellsDOFs.at(0).at(cell0D_index);
-
-                for (unsigned int loc_i = 0; loc_i < local_dofs.size(); ++loc_i)
+                Eigen::VectorXd neumann_flux_values = Eigen::VectorXd::Zero(num_reference_quadrature_points);
+                if (boundary_info.Type == Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::Weak &&
+                    weak_term_function)
                 {
-                  const auto &local_dof_i = local_dofs.at(loc_i);
-
-                  switch (local_dof_i.Type)
-                  {
-                    case Polydim::PDETools::DOFs::DOFsManager::DOFsData::DOF::Types::Strong:
-                      continue;
-                    case Polydim::PDETools::DOFs::DOFsManager::DOFsData::DOF::Types::DOF: {
-                      weak_term.AddValue(local_dof_i.Global_Index, neumannContributions[p]);
-                    }
-                      break;
-                    default:
-                      throw std::runtime_error("Unknown DOF Type");
-                  }
+                  neumann_flux_values = function_evaluation(boundary_info.Marker,
+                                                            flux_quadrature_points,
+                                                            weak_term_function);
                 }
+
+                const auto trial_basis_functions_derivative_flux_values =
+                    Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsDerivativeValues(trial_reference_element_data,
+                                                                                         trial_local_space_data,
+                                                                                         flux_quadrature_points);
+
+                std::array<Eigen::VectorXd, 2> u_gradient_on_flux_quadrature;
+                u_gradient_on_flux_quadrature.at(0) = trial_basis_functions_derivative_flux_values.at(0) * dofs_values;
+                u_gradient_on_flux_quadrature.at(1) = trial_basis_functions_derivative_flux_values.at(1) * dofs_values;
+
+                const auto diffusion_term_flux_values =
+                    function_evaluation(flux_quadrature_points,
+                                        diffusion_term_function);
+                const double epsilon = diffusion_term_flux_values.maxCoeff();
+
+                const Eigen::VectorXd flux_values = diffusion_term_flux_values.array() *
+                                                    (edge_normal[0] * u_gradient_on_flux_quadrature.at(0) +
+                                                    edge_normal[1] * u_gradient_on_flux_quadrature.at(1)).array();
+                const Eigen::VectorXd local_flux_estimator = neumann_flux_values - flux_values;
+
+                result.cell1Ds_flux_estimator.at(cell1D_index) += edge_length / epsilon *
+                                                                  local_flux_estimator;
+
               }
+            }
 
-              const auto local_dofs = test_dofs_data.CellsDOFs.at(1).at(cell1D_index);
-              for (unsigned int loc_i = 0; loc_i < local_dofs.size(); ++loc_i)
+            for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); c++)
+            {
+              if (!mesh.Cell2DIsActive(c))
+                continue;
+
+              if (diffusion_term_function)
               {
-                const auto &local_dof_i = local_dofs.at(loc_i);
-
-                const unsigned int localIndex = loc_i;
-
-                switch (local_dof_i.Type)
+                const unsigned int num_vertices = mesh_geometric_data.Cell2DsVertices.at(c).cols();
+                for (unsigned int ed = 0; ed < num_vertices; ed++)
                 {
-                  case Polydim::PDETools::DOFs::DOFsManager::DOFsData::DOF::Types::Strong:
-                    continue;
-                  case Polydim::PDETools::DOFs::DOFsManager::DOFsData::DOF::Types::DOF: {
-                    weak_term.AddValue(local_dof_i.Global_Index, neumannContributions[localIndex + 2]);
+                  const unsigned int cell1D_index = mesh.Cell2DEdge(c, ed);
+
+                  const auto &boundary_info = trial_mesh_dofs_info.CellsBoundaryInfo.at(1).at(cell1D_index);
+
+                  switch (boundary_info.Type) {
+                    case Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::Weak:
+                    case Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::None:
+                      break;
+                    case Polydim::PDETools::DOFs::DOFsManager::MeshDOFsInfo::BoundaryInfo::BoundaryTypes::Strong:
+                      continue;
+                    default:
+                      throw std::runtime_error("Boundary type not managed");
                   }
-                    break;
-                  default:
-                    throw std::runtime_error("Unknown DOF Type");
+
+                  const double edge_length = mesh_geometric_data.Cell2DsEdgeLengths.at(c)[ed];
+                  const Eigen::MatrixXd flux_quadrature_weights = flux_reference_quadrature.Weights *
+                                                                  std::abs(edge_length);
+
+                  const auto& cell1D_flux_estimator = result.cell1Ds_flux_estimator.at(cell1D_index);
+                  result.cell2Ds_flux_estimator[c] += (flux_quadrature_weights.array() *
+                                                       cell1D_flux_estimator.array().square()).sum();
                 }
               }
             }
           }
 
-          result.cell2Ds_flux_estimator[c] = 0.0;
-          result.cell2Ds_estimator[c] = result.cell2Ds_residual_estimator[c] +
-                                        result.cell2Ds_flux_estimator[c];
+          for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); c++)
+          {
+            if (!mesh.Cell2DIsActive(c))
+              continue;
+
+            result.cell2Ds_estimator[c] = result.cell2Ds_residual_estimator[c] +
+                                          result.cell2Ds_flux_estimator[c];
+          }
+
+          result.estimator = std::sqrt(result.cell2Ds_estimator.sum());
+
+          return result;
         }
-
-        result.estimator = std::sqrt(result.cell2Ds_estimator.sum());
-
-        return result;
-      }
-      // ***************************************************************************
-    } // namespace PCC_2D
-  } // namespace Assembler_Utilities
-} // namespace PDETools
+        // ***************************************************************************
+      } // namespace PCC_2D
+    } // namespace Assembler_Utilities
+  } // namespace PDETools
 } // namespace Polydim

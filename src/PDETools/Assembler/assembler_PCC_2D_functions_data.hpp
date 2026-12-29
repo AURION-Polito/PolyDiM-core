@@ -95,6 +95,7 @@ namespace Polydim
         // ***************************************************************************
         struct Post_Process_Data_APosterioriError final
         {
+            std::vector<Eigen::VectorXd> cell1Ds_flux_estimator;
             Eigen::VectorXd cell2Ds_residual_estimator;
             Eigen::VectorXd cell2Ds_flux_estimator;
             Eigen::VectorXd cell2Ds_estimator;
