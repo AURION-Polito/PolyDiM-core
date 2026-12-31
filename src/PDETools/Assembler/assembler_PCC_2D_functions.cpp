@@ -13,6 +13,7 @@
 #include "EllipticEquation.hpp"
 #include "assembler_PCC_2D_functions_utilities.hpp"
 #include <cassert>
+#include "Eigen_LUSolver.hpp"
 
 namespace Polydim
 {
@@ -1961,6 +1962,92 @@ namespace Polydim
                                                             u_on_quadrature.array()).sum();
 
           }
+
+          return result;
+        }
+        // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_DOFs_Data project_function_from_cell2Ds_to_cell0Ds(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                                                                const Gedim::MeshMatricesDAO &mesh,
+                                                                                                                                const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                                const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
+                                                                                                                                const Polydim::PDETools::DOFs::DOFsManager::DOFsData &test_dofs_data,
+                                                                                                                                const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+                                                                                                                                const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &test_reference_element_data,
+                                                                                                                                const Eigen::VectorXd &cell2Ds_values)
+        {
+          Evaluate_Function_On_DOFs_Data result;
+
+          const auto one_reaction_term_function = [](const double &, const double &, const double &) { return 1.0; };
+
+          const auto projector_2D_0D = assemble_reaction_operator(geometry_utilities,
+                                                                  mesh,
+                                                                  mesh_geometric_data,
+                                                                  trial_dofs_data,
+                                                                  test_dofs_data,
+                                                                  trial_reference_element_data,
+                                                                  test_reference_element_data,
+                                                                  one_reaction_term_function);
+
+          Gedim::Eigen_Array<> project_rhs;
+          project_rhs.SetSize(test_dofs_data.NumberDOFs);
+          Polydim::PDETools::Equations::EllipticEquation equation;
+
+          Polydim::PDETools::Assembler_Utilities::local_matrix_to_global_matrix_dofs_data local_matrix_to_global_matrix_dofs_data =
+          {{std::cref(test_dofs_data)}, {0}, {0}, {0}};
+
+          for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); ++c)
+          {
+            if (!mesh.Cell2DIsActive(c))
+              continue;
+
+            const auto trial_local_space_data =
+                Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
+                                                                       geometry_utilities.Tolerance2D(),
+                                                                       mesh_geometric_data,
+                                                                       c,
+                                                                       trial_reference_element_data);
+
+            const auto test_local_space_data =
+                Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
+                                                                       geometry_utilities.Tolerance2D(),
+                                                                       mesh_geometric_data,
+                                                                       c,
+                                                                       test_reference_element_data);
+
+            const auto cell2D_internal_quadrature =
+                Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data, trial_local_space_data);
+
+            const auto test_basis_functions_values =
+                Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsValues(test_reference_element_data,
+                                                                           test_local_space_data,
+                                                                           cell2D_internal_quadrature.Points);
+
+            const Eigen::VectorXd cell2D_term_values = Eigen::VectorXd::Constant(cell2D_internal_quadrature.Weights.size(),
+                                                                                 cell2Ds_values[c]);
+
+            const auto local_rhs =
+                equation.ComputeCellForcingTerm(cell2D_term_values,
+                                                test_basis_functions_values,
+                                                cell2D_internal_quadrature.Weights);
+
+            Polydim::PDETools::Assembler_Utilities::assemble_local_matrix_to_global_matrix<2>(c,
+                                                                                              local_matrix_to_global_matrix_dofs_data,
+                                                                                              local_rhs,
+                                                                                              project_rhs);
+          }
+
+          project_rhs.Create();
+
+
+          const auto P = PDETools::Assembler_Utilities::PCC_2D::to_Eigen_SparseArray(projector_2D_0D.operator_dofs);
+          Gedim::Eigen_Array<> projection_result;
+          projection_result.SetSize(trial_dofs_data.NumberDOFs);
+          Gedim::Eigen_LUSolver solver;
+          solver.Initialize(P);
+          solver.Solve(project_rhs, projection_result);
+
+          result.function_dofs = PDETools::Assembler_Utilities::PCC_2D::to_VectorXd(projection_result);
+          result.function_strong.setZero(trial_dofs_data.NumberStrongs);
 
           return result;
         }
