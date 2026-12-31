@@ -380,6 +380,21 @@ namespace Polydim
                                                                                                                                const Eigen::VectorXd &numerical_solution,
                                                                                                                                const Eigen::VectorXd &numerical_solution_strong);
         // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_Cell2Ds_Data extract_solution_on_cell2Ds(
+            const Gedim::GeometryUtilities &geometry_utilities,
+            const Gedim::MeshMatricesDAO &mesh,
+            const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+            const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+            const std::function<double(const double &, const double &, const double &)> &evaluation_function);
+        // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_Cell2Ds_Data project_function_from_cell0Ds_to_cell2Ds(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                                                                   const Gedim::MeshMatricesDAO &mesh,
+                                                                                                                                   const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                                   const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
+                                                                                                                                   const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+                                                                                                                                   const Eigen::VectorXd &numerical_solution,
+                                                                                                                                   const Eigen::VectorXd &numerical_solution_strong);
+        // ***************************************************************************
       } // namespace PCC_2D
     } // namespace Assembler_Utilities
   } // namespace PDETools

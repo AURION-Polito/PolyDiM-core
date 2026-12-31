@@ -44,6 +44,11 @@ namespace Polydim
             Eigen::VectorXd function_strong;
         };
         // ***************************************************************************
+        struct Evaluate_Function_On_Cell2Ds_Data final
+        {
+            Eigen::VectorXd cell2Ds_values;
+        };
+        // ***************************************************************************
         struct Variational_Operator final
         {
             Polydim::PDETools::Assembler_Utilities::PCC_2D::Sparse_Matrix_Data operator_dofs;

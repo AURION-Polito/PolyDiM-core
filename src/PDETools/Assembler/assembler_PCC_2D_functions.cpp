@@ -705,9 +705,6 @@ namespace Polydim
         {
           Post_Process_Data_Cell0Ds result;
 
-          const auto num_solution = to_Eigen_Array(numerical_solution);
-          const auto num_solution_strong = to_Eigen_Array(numerical_solution_strong);
-
           result.numeric_solution.setZero(mesh.Cell0DTotalNumber());
           result.exact_solution.setZero(mesh.Cell0DTotalNumber());
           result.exact_gradient_solution.at(0).setZero(mesh.Cell0DTotalNumber());
@@ -1857,6 +1854,104 @@ namespace Polydim
           }
 
           result.estimator = std::sqrt(result.cell2Ds_estimator.sum());
+
+          return result;
+        }
+        // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_Cell2Ds_Data extract_solution_on_cell2Ds(
+            const Gedim::GeometryUtilities &geometry_utilities,
+            const Gedim::MeshMatricesDAO &mesh,
+            const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+            const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+            const std::function<double(const double &, const double &, const double &)> &evaluation_function)
+        {
+          Evaluate_Function_On_Cell2Ds_Data result;
+
+          result.cell2Ds_values.setZero(mesh.Cell2DTotalNumber());
+
+          if (evaluation_function)
+          {
+
+            for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); c++)
+            {
+              if (!mesh.Cell2DIsActive(c))
+                continue;
+
+              const auto trial_local_space_data =
+                  Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
+                                                                         geometry_utilities.Tolerance2D(),
+                                                                         mesh_geometric_data,
+                                                                         c,
+                                                                         trial_reference_element_data);
+
+              const auto cell2D_internal_quadrature =
+                  Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data, trial_local_space_data);
+
+              const double& cell2D_area = mesh_geometric_data.Cell2DsAreas.at(c);
+              const Eigen::VectorXd f_on_quadrature = function_evaluation(cell2D_internal_quadrature.Points,
+                                                                          evaluation_function);
+
+              result.cell2Ds_values[c] = 1.0 / cell2D_area * (cell2D_internal_quadrature.Weights.array() *
+                                                              f_on_quadrature.array()).sum();
+
+            }
+          }
+
+          return result;
+        }
+        // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_Cell2Ds_Data project_function_from_cell0Ds_to_cell2Ds(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                                                                   const Gedim::MeshMatricesDAO &mesh,
+                                                                                                                                   const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                                   const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
+                                                                                                                                   const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+                                                                                                                                   const Eigen::VectorXd &numerical_solution,
+                                                                                                                                   const Eigen::VectorXd &numerical_solution_strong)
+        {
+          Evaluate_Function_On_Cell2Ds_Data result;
+
+          const auto num_solution = to_Eigen_Array(numerical_solution);
+          const auto num_solution_strong = to_Eigen_Array(numerical_solution_strong);
+
+          result.cell2Ds_values.setZero(mesh.Cell2DTotalNumber());
+
+          for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); c++)
+          {
+            if (!mesh.Cell2DIsActive(c))
+              continue;
+
+            const auto trial_local_space_data =
+                Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
+                                                                       geometry_utilities.Tolerance2D(),
+                                                                       mesh_geometric_data,
+                                                                       c,
+                                                                       trial_reference_element_data);
+
+            const auto trial_basis_functions_values =
+                Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsValues(trial_reference_element_data,
+                                                                           trial_local_space_data,
+                                                                           Polydim::VEM::PCC::ProjectionTypes::Pi0k);
+            const auto cell2D_internal_quadrature =
+                Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data, trial_local_space_data);
+
+            const auto local_count_dofs = Polydim::PDETools::Assembler_Utilities::local_count_dofs<2>(c, trial_dofs_data);
+            const Eigen::VectorXd dofs_values =
+                PDETools::Assembler_Utilities::global_solution_to_local_solution<2>(c,
+                                                                                    trial_dofs_data,
+                                                                                    local_count_dofs.num_total_dofs,
+                                                                                    local_count_dofs.offsets_DOFs,
+                                                                                    {0},
+                                                                                    {0},
+                                                                                    num_solution,
+                                                                                    num_solution_strong);
+
+            const double& cell2D_area = mesh_geometric_data.Cell2DsAreas.at(c);
+            const Eigen::VectorXd u_on_quadrature = trial_basis_functions_values * dofs_values;
+
+            result.cell2Ds_values[c] = 1.0 / cell2D_area * (cell2D_internal_quadrature.Weights.array() *
+                                                            u_on_quadrature.array()).sum();
+
+          }
 
           return result;
         }
