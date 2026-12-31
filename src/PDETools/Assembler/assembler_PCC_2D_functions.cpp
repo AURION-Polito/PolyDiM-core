@@ -1887,7 +1887,11 @@ namespace Polydim
               const auto cell2D_internal_quadrature =
                   Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data, trial_local_space_data);
 
-              const double& cell2D_area = mesh_geometric_data.Cell2DsAreas.at(c);
+              const double cell2D_area = cell2D_internal_quadrature.Weights.sum();
+              if (geometry_utilities.IsValueZero(cell2D_area,
+                                                 geometry_utilities.Tolerance2D()))
+                continue;
+
               const Eigen::VectorXd f_on_quadrature = function_evaluation(cell2D_internal_quadrature.Points,
                                                                           evaluation_function);
 
@@ -1945,7 +1949,12 @@ namespace Polydim
                                                                                     num_solution,
                                                                                     num_solution_strong);
 
-            const double& cell2D_area = mesh_geometric_data.Cell2DsAreas.at(c);
+            const double cell2D_area = cell2D_internal_quadrature.Weights.sum();
+
+            if (geometry_utilities.IsValueZero(cell2D_area,
+                                               geometry_utilities.Tolerance2D()))
+              continue;
+
             const Eigen::VectorXd u_on_quadrature = trial_basis_functions_values * dofs_values;
 
             result.cell2Ds_values[c] = 1.0 / cell2D_area * (cell2D_internal_quadrature.Weights.array() *
