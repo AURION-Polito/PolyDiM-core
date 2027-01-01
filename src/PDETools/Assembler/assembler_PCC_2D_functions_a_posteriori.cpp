@@ -476,7 +476,7 @@ namespace Polydim
           result.full_projection = to_Sparse_Matrix_Data(mass_matrix);
 
           const auto& M = static_cast<const Eigen::SparseMatrix<double> &>(mass_matrix);
-          result.mass_lumping_projection.resize(trial_dofs_data.NumberDOFs);
+          result.mass_lumping_projection.setZero(trial_dofs_data.NumberDOFs);
           for (Eigen::Index k = 0; k < M.outerSize(); ++k)
           {
               for (Eigen::SparseMatrix<double>::InnerIterator it(M, k); it; ++it)
