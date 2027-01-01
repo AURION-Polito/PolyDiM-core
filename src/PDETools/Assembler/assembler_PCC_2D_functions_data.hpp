@@ -107,10 +107,16 @@ namespace Polydim
             double estimator;
         };
         // ***************************************************************************
-        enum struct DOFsProjectionTypes
+        struct Project_On_DOFs_Data final
         {
-          Full = 0,
-          MassLumping = 1,
+            enum struct DOFsProjectionTypes
+            {
+              Full = 0,
+              MassLumping = 1,
+            };
+
+            Polydim::PDETools::Assembler_Utilities::PCC_2D::Sparse_Matrix_Data full_projection;
+            Eigen::VectorXd mass_lumping_projection;
         };
         // ***************************************************************************
       } // namespace PCC_2D

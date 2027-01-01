@@ -419,23 +419,23 @@ namespace Polydim
           return result;
         }
         // ***************************************************************************
-        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_DOFs_Data project_function_from_cell2Ds_to_dofs(const Gedim::GeometryUtilities &geometry_utilities,
-                                                                                                                             const Gedim::MeshMatricesDAO &mesh,
-                                                                                                                             const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
-                                                                                                                             const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
-                                                                                                                             const Polydim::PDETools::DOFs::DOFsManager::DOFsData &test_dofs_data,
-                                                                                                                             const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
-                                                                                                                             const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &test_reference_element_data,
-                                                                                                                             const Eigen::VectorXd &cell2Ds_values,
-                                                                                                                             const Polydim::PDETools::Assembler_Utilities::PCC_2D::DOFsProjectionTypes projection_type)
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Project_On_DOFs_Data compute_projector_from_cell2Ds_to_dofs(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                                                    const Gedim::MeshMatricesDAO &mesh,
+                                                                                                                    const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                    const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
+                                                                                                                    const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data)
         {
-          Evaluate_Function_On_DOFs_Data result;
+          Project_On_DOFs_Data result;
 
-          Gedim::Eigen_Array<> project_rhs;
-          project_rhs.SetSize(test_dofs_data.NumberDOFs);
+          Gedim::Eigen_SparseArray<> mass_matrix;
+          Gedim::Eigen_SparseArray<> mass_strong_matrix;
+          mass_matrix.SetSize(trial_dofs_data.NumberDOFs,
+                              trial_dofs_data.NumberDOFs);
+          mass_strong_matrix.SetSize(trial_dofs_data.NumberDOFs,
+                                     trial_dofs_data.NumberStrongs);
 
-          Polydim::PDETools::Assembler_Utilities::local_matrix_to_global_matrix_dofs_data local_matrix_to_global_matrix_dofs_data =
-          {{std::cref(test_dofs_data)}, {0}, {0}, {0}};
+          Polydim::PDETools::Assembler_Utilities::local_matrix_to_global_matrix_dofs_data trial_local_matrix_to_global_matrix_dofs_data =
+          {{std::cref(trial_dofs_data)}, {0}, {0}, {0}};
 
           Polydim::PDETools::Equations::EllipticEquation equation;
           for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); ++c)
@@ -450,72 +450,123 @@ namespace Polydim
                                                                        c,
                                                                        trial_reference_element_data);
 
-            const auto test_local_space_data =
+            const auto cell2D_internal_quadrature =
+                Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data,
+                                                                         trial_local_space_data);
+
+            const auto trial_basis_functions_values =
+                Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsValues(trial_reference_element_data,
+                                                                           trial_local_space_data);
+
+            const auto local_M = equation.ComputeCellReactionMatrix(Eigen::VectorXd::Ones(cell2D_internal_quadrature.Weights.size()),
+                                                                    trial_basis_functions_values,
+                                                                    trial_basis_functions_values,
+                                                                    cell2D_internal_quadrature.Weights);
+
+            Polydim::PDETools::Assembler_Utilities::assemble_local_matrix_to_global_matrix<2>(c,
+                                                                                              trial_local_matrix_to_global_matrix_dofs_data,
+                                                                                              trial_local_matrix_to_global_matrix_dofs_data,
+                                                                                              local_M,
+                                                                                              mass_matrix,
+                                                                                              mass_strong_matrix);
+          }
+
+          mass_strong_matrix.Reset();
+          mass_matrix.Create();
+          result.full_projection = to_Sparse_Matrix_Data(mass_matrix);
+
+          const auto& M = static_cast<const Eigen::SparseMatrix<double> &>(mass_matrix);
+          result.mass_lumping_projection.resize(trial_dofs_data.NumberDOFs);
+          for (Eigen::Index k = 0; k < M.outerSize(); ++k)
+          {
+              for (Eigen::SparseMatrix<double>::InnerIterator it(M, k); it; ++it)
+                  result.mass_lumping_projection[it.row()] += it.value();
+          }
+
+          return result;
+        }
+        // ***************************************************************************
+        Polydim::PDETools::Assembler_Utilities::PCC_2D::Evaluate_Function_On_DOFs_Data project_function_from_cell2Ds_to_dofs(const Gedim::GeometryUtilities &geometry_utilities,
+                                                                                                                             const Gedim::MeshMatricesDAO &mesh,
+                                                                                                                             const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,
+                                                                                                                             const Polydim::PDETools::DOFs::DOFsManager::DOFsData &trial_dofs_data,
+                                                                                                                             const Polydim::PDETools::LocalSpace_PCC_2D::ReferenceElement_Data &trial_reference_element_data,
+                                                                                                                             const Eigen::VectorXd &cell2Ds_values,
+                                                                                                                             const Polydim::PDETools::Assembler_Utilities::PCC_2D::Project_On_DOFs_Data& projector,
+                                                                                                                             const Project_On_DOFs_Data::DOFsProjectionTypes projection_type)
+        {
+          Evaluate_Function_On_DOFs_Data result;
+
+          Gedim::Eigen_Array<> project_rhs;
+          project_rhs.SetSize(trial_dofs_data.NumberDOFs);
+
+          Polydim::PDETools::Assembler_Utilities::local_matrix_to_global_matrix_dofs_data trial_local_matrix_to_global_matrix_dofs_data =
+          {{std::cref(trial_dofs_data)}, {0}, {0}, {0}};
+
+          Polydim::PDETools::Equations::EllipticEquation equation;
+          for (unsigned int c = 0; c < mesh.Cell2DTotalNumber(); ++c)
+          {
+            if (!mesh.Cell2DIsActive(c))
+              continue;
+
+
+            const auto trial_local_space_data =
                 Polydim::PDETools::LocalSpace_PCC_2D::CreateLocalSpace(geometry_utilities.Tolerance1D(),
                                                                        geometry_utilities.Tolerance2D(),
                                                                        mesh_geometric_data,
                                                                        c,
-                                                                       test_reference_element_data);
+                                                                       trial_reference_element_data);
 
             const auto cell2D_internal_quadrature =
-                Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data, trial_local_space_data);
+                Polydim::PDETools::LocalSpace_PCC_2D::InternalQuadrature(trial_reference_element_data,
+                                                                         trial_local_space_data);
 
-            const auto test_basis_functions_values =
-                Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsValues(test_reference_element_data,
-                                                                           test_local_space_data,
+            const auto trial_basis_functions_values =
+                Polydim::PDETools::LocalSpace_PCC_2D::BasisFunctionsValues(trial_reference_element_data,
+                                                                           trial_local_space_data,
                                                                            cell2D_internal_quadrature.Points);
 
             const Eigen::VectorXd cell2D_term_values = Eigen::VectorXd::Constant(cell2D_internal_quadrature.Weights.size(),
                                                                                  cell2Ds_values[c]);
 
             const auto local_rhs = equation.ComputeCellForcingTerm(cell2D_term_values,
-                                                                   test_basis_functions_values,
+                                                                   trial_basis_functions_values,
                                                                    cell2D_internal_quadrature.Weights);
 
             Polydim::PDETools::Assembler_Utilities::assemble_local_matrix_to_global_matrix<2>(c,
-                                                                                              local_matrix_to_global_matrix_dofs_data,
+                                                                                              trial_local_matrix_to_global_matrix_dofs_data,
                                                                                               local_rhs,
                                                                                               project_rhs);
           }
 
           project_rhs.Create();
 
+          result.function_strong.setZero(trial_dofs_data.NumberStrongs);
+
           switch (projection_type)
           {
-            case Polydim::PDETools::Assembler_Utilities::PCC_2D::DOFsProjectionTypes::Full:
+            case Project_On_DOFs_Data::DOFsProjectionTypes::Full:
             {
-              const auto one_reaction_term_function = [](const double &, const double &, const double &) { return 1.0; };
-
-              const auto projector_2D_0D = assemble_reaction_operator(geometry_utilities,
-                                                                      mesh,
-                                                                      mesh_geometric_data,
-                                                                      trial_dofs_data,
-                                                                      test_dofs_data,
-                                                                      trial_reference_element_data,
-                                                                      test_reference_element_data,
-                                                                      one_reaction_term_function);
-
-              const auto P = PDETools::Assembler_Utilities::PCC_2D::to_Eigen_SparseArray(projector_2D_0D.operator_dofs);
+              const auto P = PDETools::Assembler_Utilities::PCC_2D::to_Eigen_SparseArray(projector.full_projection);
               Gedim::Eigen_Array<> projection_result;
               projection_result.SetSize(trial_dofs_data.NumberDOFs);
               Gedim::Eigen_LUSolver solver;
               solver.Initialize(P);
-              solver.Solve(project_rhs, projection_result);
+              solver.Solve(project_rhs,
+                           projection_result);
 
               result.function_dofs = PDETools::Assembler_Utilities::PCC_2D::to_VectorXd(projection_result);
-              result.function_strong.setZero(trial_dofs_data.NumberStrongs);
             }
               break;
-            case Polydim::PDETools::Assembler_Utilities::PCC_2D::DOFsProjectionTypes::MassLumping:
+            case Project_On_DOFs_Data::DOFsProjectionTypes::MassLumping:
             {
-              result.function_dofs.setZero(trial_dofs_data.NumberDOFs);
-              result.function_strong.setZero(trial_dofs_data.NumberStrongs);
+              const auto& P_rhs = PDETools::Assembler_Utilities::PCC_2D::to_VectorXd(project_rhs);
+              result.function_dofs = P_rhs.array() / projector.mass_lumping_projection.array();
             }
               break;
             default:
               throw std::runtime_error("Unknown projection type");
           }
-
 
           return result;
         }

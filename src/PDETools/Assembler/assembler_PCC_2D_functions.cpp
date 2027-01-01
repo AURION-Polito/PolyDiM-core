@@ -24,16 +24,6 @@ namespace Polydim
       namespace PCC_2D
       {
         // ***************************************************************************
-        Variational_Operator convert_operator(const Gedim::Eigen_SparseArray<> &elliptic_matrix, const Gedim::Eigen_SparseArray<> &elliptic_strong_matrix)
-        {
-          Variational_Operator result;
-
-          result.operator_dofs = to_Sparse_Matrix_Data(elliptic_matrix);
-          result.operator_strong = to_Sparse_Matrix_Data(elliptic_strong_matrix);
-
-          return result;
-        }
-        // ***************************************************************************
         Eigen::VectorXd assemble_source_term(const Gedim::GeometryUtilities &geometry_utilities,
                                              const Gedim::MeshMatricesDAO &mesh,
                                              const Gedim::MeshUtilities::MeshGeometricData2D &mesh_geometric_data,

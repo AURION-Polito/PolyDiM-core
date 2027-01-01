@@ -91,6 +91,8 @@ std::array<Eigen::VectorXd, 9> function_evaluation(
     const Eigen::MatrixXd &points,
     const std::function<std::array<double, 9>(const double &, const double &, const double &)> &f);
 // ***************************************************************************
+Variational_Operator convert_operator(const Gedim::Eigen_SparseArray<> &elliptic_matrix, const Gedim::Eigen_SparseArray<> &elliptic_strong_matrix);
+// ***************************************************************************
 } // namespace PCC_2D
 } // namespace Assembler_Utilities
 } // namespace PDETools

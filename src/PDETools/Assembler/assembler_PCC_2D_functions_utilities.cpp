@@ -207,6 +207,16 @@ std::array<Eigen::VectorXd, 9> function_evaluation(
   return function_values;
 }
 // ***************************************************************************
+Variational_Operator convert_operator(const Gedim::Eigen_SparseArray<> &elliptic_matrix, const Gedim::Eigen_SparseArray<> &elliptic_strong_matrix)
+{
+  Variational_Operator result;
+
+  result.operator_dofs = to_Sparse_Matrix_Data(elliptic_matrix);
+  result.operator_strong = to_Sparse_Matrix_Data(elliptic_strong_matrix);
+
+  return result;
+}
+// ***************************************************************************
 } // namespace PCC_2D
 } // namespace Assembler_Utilities
 } // namespace PDETools
