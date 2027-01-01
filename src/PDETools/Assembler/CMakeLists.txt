@@ -5,6 +5,7 @@ list(APPEND polydim_src_headers ${CMAKE_CURRENT_SOURCE_DIR}/assembler_PCC_2D_fun
 
 list(APPEND polydim_src_sources ${CMAKE_CURRENT_SOURCE_DIR}/assembler_PCC_2D_functions.cpp)
 list(APPEND polydim_src_sources ${CMAKE_CURRENT_SOURCE_DIR}/assembler_PCC_2D_functions_utilities.cpp)
+list(APPEND polydim_src_sources ${CMAKE_CURRENT_SOURCE_DIR}/assembler_PCC_2D_functions_a_posteriori.cpp)
 
 list(APPEND polydim_src_includes ${CMAKE_CURRENT_SOURCE_DIR})
 

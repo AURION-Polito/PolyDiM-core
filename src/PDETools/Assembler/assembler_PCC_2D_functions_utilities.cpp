@@ -99,6 +99,114 @@ Gedim::Eigen_SparseArray<> to_Eigen_SparseArray(const Sparse_Matrix_Data &A,
     return eigen_A;
 }
 // ***************************************************************************
+Eigen::VectorXd function_evaluation(
+    const Eigen::MatrixXd &points,
+    const Eigen::VectorXd &u,
+    const std::array<Eigen::VectorXd, 2> &u_gradient,
+    const std::function<double(const double &, const double &, const double &, const double &, const std::array<double, 3> &)> &f)
+{
+  Eigen::VectorXd function_values(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    function_values[i] =
+        f(points(0, i), points(1, i), points(2, i), u[i], std::array<double, 3>({u_gradient.at(0)[i], u_gradient.at(1)[i], 0.0}));
+  }
+
+  return function_values;
+}
+// ***************************************************************************
+std::array<Eigen::VectorXd, 3> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const Eigen::VectorXd &u,
+    const std::array<Eigen::VectorXd, 2> &u_gradient,
+    const std::function<std::array<double, 3>(const double &, const double &, const double &, const double &, const std::array<double, 3> &)> &f)
+{
+  std::array<Eigen::VectorXd, 3> function_values;
+  function_values.at(0).resize(points.cols());
+  function_values.at(1).resize(points.cols());
+  function_values.at(2).resize(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    const auto result_f =
+        f(points(0, i), points(1, i), points(2, i), u[i], std::array<double, 3>({u_gradient.at(0)[i], u_gradient.at(1)[i], 0.0}));
+
+    function_values.at(0)[i] = result_f.at(0);
+    function_values.at(1)[i] = result_f.at(1);
+    function_values.at(2)[i] = result_f.at(2);
+  }
+
+  return function_values;
+}
+// ***************************************************************************
+Eigen::VectorXd function_evaluation(const unsigned int marker,
+                                    const Eigen::MatrixXd &points,
+                                    const std::function<double(const unsigned int, const double &, const double &, const double &)> &f)
+{
+  Eigen::VectorXd function_values(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    function_values[i] = f(marker, points(0, i), points(1, i), points(2, i));
+  }
+
+  return function_values;
+}
+// ***************************************************************************
+Eigen::VectorXd function_evaluation(const Eigen::MatrixXd &points,
+                                    const std::function<double(const double &, const double &, const double &)> &f)
+{
+  Eigen::VectorXd function_values(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    function_values[i] = f(points(0, i), points(1, i), points(2, i));
+  }
+
+  return function_values;
+}
+// ***************************************************************************
+std::array<Eigen::VectorXd, 3> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const std::function<std::array<double, 3>(const double &, const double &, const double &)> &f)
+{
+  std::array<Eigen::VectorXd, 3> function_values;
+  function_values.at(0).resize(points.cols());
+  function_values.at(1).resize(points.cols());
+  function_values.at(2).resize(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    const auto result_f = f(points(0, i), points(1, i), points(2, i));
+
+    function_values.at(0)[i] = result_f.at(0);
+    function_values.at(1)[i] = result_f.at(1);
+    function_values.at(2)[i] = result_f.at(2);
+  }
+
+  return function_values;
+}
+// ***************************************************************************
+std::array<Eigen::VectorXd, 9> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const std::function<std::array<double, 9>(const double &, const double &, const double &)> &f)
+{
+  std::array<Eigen::VectorXd, 9> function_values;
+  for (unsigned int d = 0; d < 9; ++d)
+    function_values.at(d).resize(points.cols());
+
+  for (int i = 0; i < points.cols(); ++i)
+  {
+    const auto result_f = f(points(0, i), points(1, i), points(2, i));
+
+    for (unsigned int d = 0; d < 9; ++d)
+      function_values.at(d)[i] = result_f.at(d);
+  }
+
+  return function_values;
+}
+// ***************************************************************************
 } // namespace PCC_2D
 } // namespace Assembler_Utilities
 } // namespace PDETools

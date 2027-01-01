@@ -107,6 +107,12 @@ namespace Polydim
             double estimator;
         };
         // ***************************************************************************
+        enum struct DOFsProjectionTypes
+        {
+          Full = 0,
+          MassLumping = 1,
+        };
+        // ***************************************************************************
       } // namespace PCC_2D
     } // namespace Assembler_Utilities
   } // namespace PDETools

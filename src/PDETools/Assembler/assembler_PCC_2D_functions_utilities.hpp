@@ -64,6 +64,33 @@ inline auto anysotropic_diffusion_term_function(const std::function<double(const
     };
 };
 // ***************************************************************************
+Eigen::VectorXd function_evaluation(
+    const Eigen::MatrixXd &points,
+    const Eigen::VectorXd &u,
+    const std::array<Eigen::VectorXd, 2> &u_gradient,
+    const std::function<double(const double &, const double &, const double &, const double &, const std::array<double, 3> &)> &f);
+// ***************************************************************************
+std::array<Eigen::VectorXd, 3> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const Eigen::VectorXd &u,
+    const std::array<Eigen::VectorXd, 2> &u_gradient,
+    const std::function<std::array<double, 3>(const double &, const double &, const double &, const double &, const std::array<double, 3> &)> &f);
+// ***************************************************************************
+Eigen::VectorXd function_evaluation(const unsigned int marker,
+                                    const Eigen::MatrixXd &points,
+                                    const std::function<double(const unsigned int, const double &, const double &, const double &)> &f);
+// ***************************************************************************
+Eigen::VectorXd function_evaluation(const Eigen::MatrixXd &points,
+                                    const std::function<double(const double &, const double &, const double &)> &f);
+// ***************************************************************************
+std::array<Eigen::VectorXd, 3> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const std::function<std::array<double, 3>(const double &, const double &, const double &)> &f);
+// ***************************************************************************
+std::array<Eigen::VectorXd, 9> function_evaluation(
+    const Eigen::MatrixXd &points,
+    const std::function<std::array<double, 9>(const double &, const double &, const double &)> &f);
+// ***************************************************************************
 } // namespace PCC_2D
 } // namespace Assembler_Utilities
 } // namespace PDETools
